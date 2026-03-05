@@ -36,32 +36,55 @@ public class OrderProcessor
 
     public bool ProcessOrder(Order order)
     {
-        if (order == null)
-            throw new ArgumentNullException(nameof(order));
+        ValidateOrder(order);
 
-        if (order.TotalAmount <= 0)
+        if (!IsAmountValid(order))
             return false;
 
-        if (!_database.IsConnected)
-        {
-            _database.Connect();
-        }
+        EnsureDatabaseConnection();
 
+        return TryProcessOrder(order);
+    }
+
+    private void ValidateOrder(Order order)
+    {
+        if (order == null)
+            throw new ArgumentNullException(nameof(order));
+    }
+
+    private bool IsAmountValid(Order order)
+    {
+        return order.TotalAmount > 0;
+    }
+
+    private void EnsureDatabaseConnection()
+    {
+        if (!_database.IsConnected)
+            _database.Connect();
+    }
+
+    private bool TryProcessOrder(Order order)
+    {
         try
         {
             _database.Save(order);
 
-            if (order.TotalAmount > 100)
-            {
-                _emailService.SendOrderConfirmation(order.CustomerEmail, order.Id);
-            }
+            SendEmailIfNeeded(order);
 
             order.IsProcessed = true;
             return true;
         }
-        catch (Exception)
+        catch
         {
             return false;
+        }
+    }
+
+    private void SendEmailIfNeeded(Order order)
+    {
+        if (order.TotalAmount > 100)
+        {
+            _emailService.SendOrderConfirmation(order.CustomerEmail, order.Id);
         }
     }
 }
